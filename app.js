@@ -995,7 +995,20 @@
         imgUrl = URL.createObjectURL(blob);
         $('#img-out').src = imgUrl; $('#img-fallback').hidden = false; shown = true;
       }
-      if (dl) {
+      var cap = window.Capacitor;
+      if (cap && cap.isNativePlatform && cap.isNativePlatform()) {
+        // Android app: write the image to the cache, then open the share sheet
+        // so it can be saved to Photos/Files or sent to another app.
+        var b64 = await new Promise(function (res, rej) {
+          var fr = new FileReader();
+          fr.onload = function () { res(String(fr.result).split(',')[1]); };
+          fr.onerror = rej; fr.readAsDataURL(blob);
+        });
+        var FS = cap.Plugins.Filesystem, Share = cap.Plugins.Share;
+        var w = await FS.writeFile({ path: imageFileName(fmt), data: b64, directory: 'CACHE' });
+        try { await Share.share({ title: imageFileName(fmt), files: [w.uri] }); imgStatus(''); }
+        catch (e) { if (/cancel/i.test(String(e && e.message))) imgStatus('Not saved'); else { showImage(); imgStatus(''); } }
+      } else if (dl) {
         try { await dl.save({ filename: imageFileName(fmt), data: blob }); imgStatus('Image saved'); }
         catch (e) {
           if (e && e.code === 'declined') imgStatus('Not saved');

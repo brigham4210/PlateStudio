@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.brigham4210.platestudio",
+  "appName": "Plate Studio",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#13171B", "showSpinner": false }
+  }
+}
