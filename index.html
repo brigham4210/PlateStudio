@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Vanity Plate Studio</title>
+  <meta name="description" content="Design a mock-up US vanity license plate: pick a state, type your text, add a logo and background, and save it as an image.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Big+Shoulders+Display:wght@800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Vanity Plate Studio</h1>
+    <p>Pick a state, type up to nine characters, then add a logo and a background. The plate updates as you go.</p>
+  </header>
+
+  <div class="grid">
+    <div class="left">
+    <section class="stage" aria-label="Plate preview">
+      <div class="plate-wrap" id="plate-wrap">
+        <div class="plate" id="plate" role="img" aria-label="Colorado plate reading ROADTRIP">
+          <div class="plate-scrim"></div>
+          <div class="plate-border"></div>
+          <i class="hole tl"></i><i class="hole tr"></i><i class="hole bl"></i><i class="hole br"></i>
+          <div class="plate-state" id="p-state">Colorado</div>
+          <div class="plate-row" id="p-row">
+            <div class="plate-logo" id="p-logo" hidden></div>
+            <span class="plate-text" id="p-text">ROADTRIP</span>
+          </div>
+          <div class="plate-slogan" id="p-slogan">Centennial State</div>
+        </div>
+      </div>
+      <div class="stage-meta"><span id="cap-left">Colorado · 12 × 6 in</span><span id="cap-right">8 of 9</span></div>
+      <div class="stage-actions">
+        <div class="seg" role="radiogroup" aria-label="Image format">
+          <label><input type="radio" name="imgfmt" value="png" checked><span>PNG</span></label>
+          <label><input type="radio" name="imgfmt" value="jpg"><span>JPG</span></label>
+        </div>
+        <button class="btn btn-solid" type="button" id="save-image">Save image</button>
+        <span class="count" id="img-status" aria-live="polite"></span>
+      </div>
+      <div class="img-fallback" id="img-fallback" hidden>
+        <img id="img-out" alt="Your plate as an image">
+        <p class="help" style="margin:8px 0 0">Press and hold the image (or right-click it) to save it.</p>
+      </div>
+    </section>
+
+    <section class="lib-sec" aria-labelledby="lib-title">
+      <div class="title-row">
+        <h2 class="sec-title" id="lib-title">Saved plates</h2>
+        <span class="count" id="lib-count"></span>
+      </div>
+      <p class="help" id="arrange-help" hidden>Drag a plate onto another one to change its order inside its section. On a touch screen, use the arrows on each plate.</p>
+      <input class="field" id="lib-search" type="search" placeholder="Search by name, text, section or state" autocomplete="off" hidden>
+      <div id="lib-groups"></div>
+      <p class="help" id="lib-hint" hidden>Type a section name when you save to group plates, for example Gifts or Work vehicles.</p>
+      <p class="help" id="lib-empty">Loading saved plates…</p>
+    </section>
+    </div>
+
+    <form class="panel" id="panel" autocomplete="off">
+      <div class="sec">
+        <div class="title-row">
+          <label class="sec-title" for="plate-name">Plate name</label>
+          <span class="count" id="save-status" aria-live="polite">Checking…</span>
+        </div>
+        <input class="field" id="plate-name" type="text" maxlength="60" placeholder="Untitled plate" autocomplete="off">
+        <label class="mini" for="plate-group" style="display:block;margin:16px 0 8px">Section</label>
+        <input class="field" id="plate-group" type="text" list="group-list" maxlength="40" placeholder="Unsorted" autocomplete="off">
+        <datalist id="group-list"></datalist>
+        <p class="help">Optional. Pick an existing section or type a new one to group plates.</p>
+        <div class="row">
+          <button class="btn btn-solid" type="button" id="save" disabled>Save plate</button>
+          <button class="btn" type="button" id="save-new" hidden>Save as new</button>
+          <button class="link" type="button" id="new-plate">New plate</button>
+          <button class="link" type="button" id="delete-plate" hidden>Delete plate</button>
+        </div>
+        <p class="help err" id="save-err" aria-live="polite" hidden></p>
+        <p class="help" id="save-where"></p>
+      </div>
+
+      <div class="sec">
+        <label class="sec-title" for="state">State</label>
+        <select class="field" id="state"></select>
+      </div>
+
+      <div class="sec">
+        <div class="title-row">
+          <label class="sec-title" for="plate-text">Plate text</label>
+          <span class="count" id="count">8 of 9</span>
+        </div>
+        <input class="field" id="plate-text" type="text" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="text-help" value="ROADTRIP">
+        <p class="help" id="text-help">2 to 9 characters (letters, numbers, hyphens). One blank is allowed and does not count.</p>
+        <div class="slider">
+          <label class="mini" for="text-size">Font size</label>
+          <input type="range" id="text-size" min="40" max="100" step="5" value="100">
+          <output id="text-size-out" for="text-size">100%</output>
+        </div>
+        <p class="help" style="margin-top:6px">100% is the largest size that fits the plate.</p>
+      </div>
+
+      <div class="sec">
+        <div class="title-row">
+          <label class="sec-title" for="slogan">Slogan</label>
+          <button class="link" type="button" id="slogan-reset" hidden>Use state default</button>
+        </div>
+        <input class="field" id="slogan" type="text" maxlength="28" autocomplete="off" spellcheck="false">
+        <p class="help">Starts as the state's nickname. Edit it, or clear it to remove the slogan.</p>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title" id="logo-title">Logo</div>
+        <div class="row" style="margin-top:0">
+          <button class="btn" type="button" id="logo-upload">Upload logo</button>
+          <span class="fname" id="logo-file-name">No logo yet</span>
+          <button class="link" type="button" id="logo-remove" hidden>Remove</button>
+        </div>
+        <p class="help err" id="logo-note" aria-live="polite" hidden></p>
+        <div id="logo-opts" hidden>
+          <div class="slider">
+            <label class="mini" for="logo-size">Size</label>
+            <input type="range" id="logo-size" min="40" max="170" step="5" value="100">
+            <output id="logo-size-out" for="logo-size">100%</output>
+          </div>
+        </div>
+        <p class="help">A PNG or SVG with a transparent background works best.</p>
+        <input type="file" id="logo-file" accept="image/*" hidden>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title" id="bg-title">Background</div>
+        <div class="seg seg-wide" role="radiogroup" aria-labelledby="bg-title">
+          <label><input type="radio" name="bgmode" value="state" checked><span>State style</span></label>
+          <label><input type="radio" name="bgmode" value="color"><span>Solid color</span></label>
+          <label><input type="radio" name="bgmode" value="image"><span>Image</span></label>
+        </div>
+
+        <div id="bg-state-panel" style="margin-top:12px">
+          <p class="help" style="margin-top:0">Uses the colors of the selected state, with its nickname along the bottom.</p>
+        </div>
+
+        <div id="bg-color-panel" style="margin-top:16px" hidden>
+          <div class="swatches" id="bg-swatches" role="group" aria-label="Background colors"></div>
+        </div>
+
+        <div id="bg-image-panel" style="margin-top:16px" hidden>
+          <div class="tiles scenes" id="scene-tiles" role="group" aria-label="Background images"></div>
+          <p class="help err" id="bg-note" aria-live="polite" hidden></p>
+          <div class="row" id="bg-file-row" hidden>
+            <span class="fname" id="bg-file-name"></span>
+            <button class="link" type="button" id="bg-replace">Replace</button>
+            <button class="link" type="button" id="bg-remove">Remove</button>
+          </div>
+          <div class="slider">
+            <label class="mini" for="darken">Darken</label>
+            <input type="range" id="darken" min="0" max="70" step="5" value="15">
+            <output id="darken-out" for="darken">15%</output>
+          </div>
+        </div>
+        <input type="file" id="bg-file" accept="image/*" hidden>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title" id="tc-title">Character color</div>
+        <div class="swatches" id="tc-swatches" role="group" aria-labelledby="tc-title"></div>
+      </div>
+
+      <div class="sec foot">
+        <button class="btn" type="button" id="reset">Reset design</button>
+        <p class="help" style="margin:0">A mock-up for planning and fun, not an official plate design. Character limits and available styles vary by state, so check with your state's DMV before ordering.</p>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
