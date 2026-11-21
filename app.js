@@ -1041,7 +1041,7 @@
 
   /* ---------- settings ---------- */
   /* Kept in step with android/app/build.gradle; `npm run build` rewrites these from it. */
-  var APP_VERSION = '1.0.1', APP_BUILD = '2';
+  var APP_VERSION = '1.0.2', APP_BUILD = '3';
   var LS_PREFS = 'vanity-plate-studio:prefs';
   var prefs = { theme: 'system', st: 'CO', fmt: 'png' };
   try {
