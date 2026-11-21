@@ -35,15 +35,12 @@ Release builds are signed with the upload key `~/platestudio-upload.jks` (alias 
 
 1. Raise `versionCode` and `versionName` in `android/app/build.gradle`.
 2. Write the release notes in `distribution/whatsnew/whatsnew-en-US` (500 characters at most).
-3. Commit, then tag with the same version and push both:
+3. Commit and push.
+4. On GitHub, go to **Releases → Draft a new release**, create the tag `v` + `versionName` (for example `v1.0.3`) on `main`, and click **Publish release**.
 
-   ```bash
-   git push
-   git tag v1.0.3
-   git push origin v1.0.3
-   ```
+Only publishing a GitHub Release uploads to Play. Pushing a tag on its own, or saving a draft release, does nothing. The release goes to the **internal** track and is available to testers right away, and the signed `.aab` is attached to the GitHub Release. The workflow stops without uploading if the release's tag doesn't match `versionName`.
 
-A tag push uploads to the **internal** track and makes it available to testers right away. To pick another track, or to leave the release as a draft in Play Console, run the workflow by hand from **Actions → Release to Google Play → Run workflow**. The workflow stops if the tag doesn't match `versionName`. Each run also keeps the `.aab` as a build artifact for 30 days.
+To retry a failed upload, pick another track, or leave the release as a draft in Play Console, run the workflow by hand from **Actions → Release to Google Play → Run workflow**. Each run also keeps the `.aab` as a build artifact for 30 days.
 
 ### One-time setup
 
@@ -73,7 +70,7 @@ A tag push uploads to the **internal** track and makes it available to testers r
 
 The job runs in a GitHub environment named `google-play`, created on first run. To require your approval before each upload, add yourself as a required reviewer under **Settings → Environments → google-play**.
 
-Anyone with write access to the repo can push a tag and publish to the testing tracks, so only give write access to people you'd trust with releases.
+Anyone with write access to the repo can publish a GitHub Release or run the workflow, and so publish to the testing tracks. Only give write access to people you would trust with releases.
 
 ## First release on Google Play
 
