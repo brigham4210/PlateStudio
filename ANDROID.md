@@ -25,7 +25,55 @@ For every new release, raise `versionCode` (and `versionName`) in `android/app/b
 
 ## Signing
 
-Release builds are signed with the upload key `~/platestudio-upload.jks` (alias `upload`). Its password is in `~/platestudio-upload-password.txt` and in `android/keystore.properties`, which is git-ignored. **Back up the `.jks` and the password.** With Play App Signing you can ask Google to reset a lost upload key, but this takes time.
+Release builds are signed with the upload key `~/platestudio-upload.jks` (alias `upload`). Its password is in `~/platestudio-upload-password.txt` and in `android/keystore.properties`, which is git-ignored. In GitHub Actions the same key comes from the `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` environment variables, which take precedence over `keystore.properties`. **Back up the `.jks` and the password.** With Play App Signing you can ask Google to reset a lost upload key, but this takes time.
+
+## Releasing from GitHub Actions
+
+`.github/workflows/play-release.yml` builds the signed bundle and uploads it to Google Play.
+
+### Each release
+
+1. Raise `versionCode` and `versionName` in `android/app/build.gradle`.
+2. Write the release notes in `distribution/whatsnew/whatsnew-en-US` (500 characters at most).
+3. Commit, then tag with the same version and push both:
+
+   ```bash
+   git push
+   git tag v1.0.3
+   git push origin v1.0.3
+   ```
+
+A tag push uploads to the **internal** track and makes it available to testers right away. To pick another track, or to leave the release as a draft in Play Console, run the workflow by hand from **Actions → Release to Google Play → Run workflow**. The workflow stops if the tag doesn't match `versionName`. Each run also keeps the `.aab` as a build artifact for 30 days.
+
+### One-time setup
+
+1. **Service account for Play.** In [Google Cloud Console](https://console.cloud.google.com), create a project (or use any), then **IAM & Admin → Service accounts → Create service account**. No roles are needed there. Open it, go to **Keys → Add key → JSON**, and download the key file.
+2. **Give it access in Play Console.** **Users and permissions → Invite new users**, enter the service account's email, then under **App permissions** add Plate Studio with **Release apps to testing tracks** (add **Release to production** later if you want). Send the invite. It can take a few minutes, sometimes longer, before the API accepts the account.
+3. **Add the repo secrets** in GitHub under **Settings → Secrets and variables → Actions → New repository secret**:
+
+   | Secret | Value |
+   | --- | --- |
+   | `PLAY_SERVICE_ACCOUNT_JSON` | The whole JSON key file |
+   | `UPLOAD_KEYSTORE_BASE64` | Output of `base64 -w0 ~/platestudio-upload.jks` |
+   | `KEYSTORE_PASSWORD` | The keystore password |
+   | `KEY_ALIAS` | `upload` |
+   | `KEY_PASSWORD` | The key password (same as the keystore password unless you set it differently) |
+
+   Or with the GitHub CLI, run each in this folder and paste the value when asked:
+
+   ```bash
+   gh secret set PLAY_SERVICE_ACCOUNT_JSON < path/to/service-account.json
+   base64 -w0 ~/platestudio-upload.jks | gh secret set UPLOAD_KEYSTORE_BASE64
+   gh secret set KEYSTORE_PASSWORD
+   gh secret set KEY_ALIAS --body upload
+   gh secret set KEY_PASSWORD
+   ```
+
+4. Delete the downloaded JSON key file once it's stored as a secret.
+
+The job runs in a GitHub environment named `google-play`, created on first run. To require your approval before each upload, add yourself as a required reviewer under **Settings → Environments → google-play**.
+
+Anyone with write access to the repo can push a tag and publish to the testing tracks, so only give write access to people you'd trust with releases.
 
 ## First release on Google Play
 
