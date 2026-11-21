@@ -339,11 +339,15 @@
   function cacheImg(id, kind, val) { if (val) imgCache[id + '-' + kind] = val; else delete imgCache[id + '-' + kind]; }
   function findPlate(id) { return plates.filter(function (p) { return p.id === id; })[0]; }
   function setSaveErr(msg) { var el = $('#save-err'); el.textContent = msg; el.hidden = !msg; }
-  function confirmed(key, msg) {
-    if (armed === key) { armed = null; clearTimeout(armedTimer); setSaveErr(''); return true; }
+  function setLibErr(msg) { var el = $('#lib-err'); el.textContent = msg; el.hidden = !msg; }
+  function setSetErr(msg) { var el = $('#set-err'); el.textContent = msg; el.hidden = !msg; }
+  /* Asks for a second tap before a risky action. `show` writes the message where the user is looking. */
+  function confirmed(key, msg, show) {
+    show = show || setSaveErr;
+    if (armed === key) { armed = null; clearTimeout(armedTimer); show(''); return true; }
     armed = key; clearTimeout(armedTimer);
-    armedTimer = setTimeout(function () { armed = null; setSaveErr(''); }, 6000);
-    setSaveErr(msg);
+    armedTimer = setTimeout(function () { armed = null; show(''); }, 6000);
+    show(msg);
     return false;
   }
 
@@ -442,9 +446,14 @@
     $('#save-new').hidden = !currentId;
     $('#delete-plate').hidden = !currentId;
     $('#save-new').disabled = saving;
-    $('#save-where').textContent = !Store.ready ? '' : Store.mode === 'db'
+    var where = !Store.ready ? '' : Store.mode === 'db'
       ? 'Plates save to your account and stay private to you.'
-      : 'Plates save in this browser only.';
+      : (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())
+        ? 'Plates save on this device only.' : 'Plates save in this browser only.';
+    $('#save-where').textContent = where;
+    $('#set-where').textContent = where;
+    $('#set-count').textContent = libReady ? plates.length + (plates.length === 1 ? ' plate' : ' plates') : '';
+    $('#delete-all').disabled = !libReady || !plates.length;
   }
 
   function miniState(p) {
@@ -502,9 +511,9 @@
     renderLib();
     try {
       for (var i = 0; i < changed.length; i++) await Store.setOrder(changed[i], changed[i].order);
-      setSaveErr('');
+      setLibErr('');
     } catch (e) {
-      setSaveErr('The new order could not be saved. Try again in a moment.');
+      setLibErr('The new order could not be saved. Try again in a moment.');
     }
   }
   function groupOf(p) { return (p.group || '').trim(); }
@@ -546,6 +555,7 @@
         : 'Nothing saved yet. Name a plate and save it, and it will be listed here.';
     }
     $('#lib-hint').hidden = !(plain && plates.length && !q);
+    $('#lib-new-row').hidden = !(libReady && !libErr && !plates.length);
 
     keys.forEach(function (g) {
       var host = box;
@@ -597,7 +607,7 @@
   async function movePlate(p, group) {
     var wasDirty = isDirty();
     try { await Store.setGroup(p, group); }
-    catch (e) { setSaveErr('That plate could not be moved. Try again in a moment.'); renderLib(); return; }
+    catch (e) { setLibErr('That plate could not be moved. Try again in a moment.'); renderLib(); return; }
     if (p.id === currentId) {
       $('#plate-group').value = group;
       if (!wasDirty) lastSnap = snapshot();
@@ -838,8 +848,10 @@
     }
     if (suppressClick) return;
     if (e.target.closest('.lib-open')) {
-      if (p.id !== currentId && isDirty() && !confirmed('open:' + p.id, 'You have unsaved changes. Choose this plate again to open it anyway.')) return;
-      openPlate(p);
+      if (p.id !== currentId && isDirty() && !confirmed('open:' + p.id, 'The plate in the Studio has unsaved changes. Choose this plate again to open it anyway.', setLibErr)) return;
+      setLibErr('');
+      if (p.id === currentId) { go('studio'); return; }
+      openPlate(p).then(function () { go('studio'); });
     }
   });
 
@@ -1027,12 +1039,117 @@
     imgBusy = false; $('#save-image').disabled = false;
   });
 
+  /* ---------- settings ---------- */
+  /* Kept in step with android/app/build.gradle; `npm run build` rewrites these from it. */
+  var APP_VERSION = '1.0.1', APP_BUILD = '2';
+  var LS_PREFS = 'vanity-plate-studio:prefs';
+  var prefs = { theme: 'system', st: 'CO', fmt: 'png' };
+  try {
+    var rp = JSON.parse(localStorage.getItem(LS_PREFS) || '{}');
+    if (rp && typeof rp === 'object') {
+      if (/^(system|light|dark)$/.test(rp.theme)) prefs.theme = rp.theme;
+      if (BYCODE[rp.st]) prefs.st = rp.st;
+      if (rp.fmt === 'png' || rp.fmt === 'jpg') prefs.fmt = rp.fmt;
+    }
+  } catch (e) {}
+  function savePrefs() { try { localStorage.setItem(LS_PREFS, JSON.stringify(prefs)); } catch (e) {} }
+
+  var darkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function applyTheme() {
+    var root = document.documentElement;
+    if (prefs.theme === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', prefs.theme);
+    var dark = prefs.theme === 'dark' || (prefs.theme === 'system' && darkMq && darkMq.matches);
+    var cap = window.Capacitor, SB = cap && cap.Plugins && cap.Plugins.StatusBar;
+    if (SB && cap.isNativePlatform && cap.isNativePlatform()) {
+      /* DARK = light icons for a dark background. */
+      var quiet = function (pr) { if (pr && pr.catch) pr.catch(function () {}); };
+      try { quiet(SB.setStyle({ style: dark ? 'DARK' : 'LIGHT' })); } catch (e) {}
+      try { quiet(SB.setBackgroundColor({ color: dark ? '#0E1114' : '#E8EBEE' })); } catch (e) {}
+    }
+  }
+  if (darkMq && darkMq.addEventListener) darkMq.addEventListener('change', applyTheme);
+
+  function syncSettings() {
+    document.querySelectorAll('input[name="theme"]').forEach(function (r) { r.checked = r.value === prefs.theme; });
+    document.querySelectorAll('input[name="deffmt"]').forEach(function (r) { r.checked = r.value === prefs.fmt; });
+    $('#default-state').value = prefs.st;
+  }
+  document.querySelectorAll('input[name="theme"]').forEach(function (r) {
+    r.addEventListener('change', function () { if (r.checked) { prefs.theme = r.value; savePrefs(); applyTheme(); } });
+  });
+  document.querySelectorAll('input[name="deffmt"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      if (!r.checked) return;
+      prefs.fmt = r.value; savePrefs();
+      document.querySelectorAll('input[name="imgfmt"]').forEach(function (x) { x.checked = x.value === prefs.fmt; });
+    });
+  });
+  $('#default-state').addEventListener('change', function (e) { prefs.st = e.target.value; DEFAULT.st = prefs.st; savePrefs(); });
+
+  $('#delete-all').addEventListener('click', async function () {
+    if (!plates.length) return;
+    var n = plates.length;
+    if (!confirmed('delall', (n === 1 ? 'This deletes your saved plate' : 'This deletes all ' + n + ' saved plates') + ' and cannot be undone. Choose Delete all saved plates again to confirm.', setSetErr)) return;
+    var btn = $('#delete-all'); btn.disabled = true;
+    var list = plates.slice(), failed = 0;
+    for (var i = 0; i < list.length; i++) {
+      try {
+        await Store.remove(list[i]);
+        delete imgCache[list[i].id + '-logo']; delete imgCache[list[i].id + '-bg'];
+        if (list[i].id === currentId) currentId = null;
+      } catch (e) { failed++; }
+    }
+    setSetErr(failed ? failed + (failed === 1 ? ' plate' : ' plates') + ' could not be deleted. Try again in a moment.' : '');
+    refreshSaveUI(); renderLib();
+  });
+
+  /* ---------- views and bottom navigation ---------- */
+  var VIEWS = ['studio', 'saved', 'settings'], view = 'studio', scrollPos = {};
+  function go(v) {
+    if (VIEWS.indexOf(v) < 0) v = 'studio';
+    if (v !== view) scrollPos[view] = window.scrollY;
+    var changed = v !== view;
+    view = v;
+    VIEWS.forEach(function (k) { $('#view-' + k).hidden = k !== v; });
+    document.querySelectorAll('.tab').forEach(function (t) {
+      if (t.dataset.go === v) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    });
+    if (v === 'studio') fillPlate(plate, S);
+    if (v === 'saved') { renderLib(); }
+    if (v === 'settings') { syncSettings(); refreshSaveUI(); }
+    if (changed) window.scrollTo(0, v === 'studio' && scrollPos.studio ? scrollPos.studio : 0);
+    try { if (history.replaceState) history.replaceState(null, '', v === 'studio' ? location.pathname + location.search : '#' + v); } catch (e) {}
+  }
+  document.querySelectorAll('.tab').forEach(function (t) {
+    t.addEventListener('click', function () {
+      if (t.dataset.go === view) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      go(t.dataset.go);
+    });
+  });
+  $('#lib-new').addEventListener('click', function () { go('studio'); $('#plate-text').focus(); });
+
+  /* On phones, hide the bar while typing so it does not ride up on the keyboard. */
+  var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  document.addEventListener('focusin', function (e) {
+    if (coarse && e.target.matches && e.target.matches('input[type="text"], input[type="search"], input:not([type]), textarea')) document.body.classList.add('typing');
+  });
+  document.addEventListener('focusout', function () { document.body.classList.remove('typing'); });
+
+  $('#app-version').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')';
+  DEFAULT.st = prefs.st;
+  S = Object.assign({}, DEFAULT);
+  document.querySelectorAll('input[name="imgfmt"]').forEach(function (x) { x.checked = x.value === prefs.fmt; });
+  applyTheme();
+
   buildStateSelect();
+  $('#default-state').innerHTML = $('#state').innerHTML;
+  syncSettings();
   buildSceneTiles();
   buildSwatches();
   update();
   lastSnap = snapshot();
   refreshSaveUI();
   renderLib();
+  go((location.hash || '').slice(1));
   Store.init().then(function () { refreshSaveUI(); });
 })();

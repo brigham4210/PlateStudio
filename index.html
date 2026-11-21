@@ -7,16 +7,17 @@
   <meta name="description" content="Design a mock-up US vanity license plate: pick a state, type your text, add a logo and background, and save it as an image.">
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="styles.css">
+  <script>try{var t=JSON.parse(localStorage.getItem('vanity-plate-studio:prefs')||'{}').theme;if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 </head>
 <body>
 <div class="app">
+  <main class="view" id="view-studio" data-view="studio">
   <header class="top">
-    <h1>Vanity Plate Studio</h1>
+    <h1>Studio</h1>
     <p>Pick a state, type up to nine characters, then add a logo and a background. The plate updates as you go.</p>
   </header>
 
   <div class="grid">
-    <div class="left">
     <section class="stage" aria-label="Plate preview">
       <div class="plate-wrap" id="plate-wrap">
         <div class="plate" id="plate" role="img" aria-label="Colorado plate reading ROADTRIP">
@@ -45,19 +46,6 @@
         <p class="help" style="margin:8px 0 0">Press and hold the image (or right-click it) to save it.</p>
       </div>
     </section>
-
-    <section class="lib-sec" aria-labelledby="lib-title">
-      <div class="title-row">
-        <h2 class="sec-title" id="lib-title">Saved plates</h2>
-        <span class="count" id="lib-count"></span>
-      </div>
-      <p class="help" id="arrange-help" hidden>Drag a plate onto another one to change its order inside its section. On a touch screen, use the arrows on each plate.</p>
-      <input class="field" id="lib-search" type="search" placeholder="Search by name, text, section or state" autocomplete="off" hidden>
-      <div id="lib-groups"></div>
-      <p class="help" id="lib-hint" hidden>Type a section name when you save to group plates, for example Gifts or Work vehicles.</p>
-      <p class="help" id="lib-empty">Loading saved plates…</p>
-    </section>
-    </div>
 
     <form class="panel" id="panel" autocomplete="off">
       <div class="sec">
@@ -168,11 +156,100 @@
 
       <div class="sec foot">
         <button class="btn" type="button" id="reset">Reset design</button>
-        <p class="help" style="margin:0">A mock-up for planning and fun, not an official plate design. Character limits and available styles vary by state, so check with your state's DMV before ordering.</p>
+        <p class="help" style="margin:0">Resets the look of this plate. Its name and section stay.</p>
       </div>
     </form>
   </div>
+  </main>
+
+  <main class="view" id="view-saved" data-view="saved" hidden>
+    <header class="top">
+      <div class="title-row">
+        <h1>Saved</h1>
+        <span class="count" id="lib-count"></span>
+      </div>
+      <p>Tap a plate to open it in the Studio.</p>
+    </header>
+    <section class="lib-sec" aria-label="Saved plates">
+      <p class="help" id="arrange-help" hidden>Drag a plate onto another one to change its order inside its section. On a touch screen, use the arrows on each plate.</p>
+      <input class="field" id="lib-search" type="search" placeholder="Search by name, text, section or state" autocomplete="off" hidden>
+      <p class="help err" id="lib-err" aria-live="polite" hidden></p>
+      <div id="lib-groups"></div>
+      <p class="help" id="lib-hint" hidden>Type a section name when you save to group plates, for example Gifts or Work vehicles.</p>
+      <p class="help" id="lib-empty">Loading saved plates…</p>
+      <div class="row" id="lib-new-row" hidden>
+        <button class="btn btn-solid" type="button" id="lib-new">Make a plate</button>
+      </div>
+    </section>
+  </main>
+
+  <main class="view" id="view-settings" data-view="settings" hidden>
+    <header class="top"><h1>Settings</h1></header>
+    <div class="settings">
+      <div class="sec">
+        <div class="sec-title" id="theme-title">Appearance</div>
+        <div class="seg seg-wide" role="radiogroup" aria-labelledby="theme-title">
+          <label><input type="radio" name="theme" value="system" checked><span>System</span></label>
+          <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+        </div>
+        <p class="help">System follows your device's light or dark setting.</p>
+      </div>
+
+      <div class="sec">
+        <label class="sec-title" for="default-state">Starting state</label>
+        <select class="field" id="default-state"></select>
+        <p class="help">New plates and Reset design start with this state.</p>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title" id="deffmt-title">Image format</div>
+        <div class="seg" role="radiogroup" aria-labelledby="deffmt-title">
+          <label><input type="radio" name="deffmt" value="png" checked><span>PNG</span></label>
+          <label><input type="radio" name="deffmt" value="jpg"><span>JPG</span></label>
+        </div>
+        <p class="help">The format Save image uses unless you switch it in the Studio. PNG keeps the rounded corners transparent; JPG makes a smaller file.</p>
+      </div>
+
+      <div class="sec">
+        <div class="title-row">
+          <div class="sec-title">Saved plates</div>
+          <span class="count" id="set-count"></span>
+        </div>
+        <p class="help" id="set-where" style="margin-top:0"></p>
+        <div class="row">
+          <button class="btn btn-danger" type="button" id="delete-all">Delete all saved plates</button>
+        </div>
+        <p class="help err" id="set-err" aria-live="polite" hidden></p>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title">About</div>
+        <dl class="about">
+          <dt>App</dt><dd>Plate Studio</dd>
+          <dt>Version</dt><dd id="app-version"></dd>
+          <dt>Fonts</dt><dd>Barlow, Barlow Condensed and Big Shoulders Display, under the SIL Open Font License</dd>
+        </dl>
+        <p class="help">A mock-up for planning and fun, not an official plate design. Character limits and available styles vary by state, so check with your state's DMV before ordering.</p>
+      </div>
+    </div>
+  </main>
 </div>
+
+<nav class="tabbar" aria-label="Main">
+  <button type="button" class="tab" data-go="studio" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M7 12h10"/></svg>
+    <span>Studio</span>
+  </button>
+  <button type="button" class="tab" data-go="saved">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>
+    <span>Saved</span>
+  </button>
+  <button type="button" class="tab" data-go="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+    <span>Settings</span>
+  </button>
+</nav>
 
 <script src="app.js"></script>
 </body>
